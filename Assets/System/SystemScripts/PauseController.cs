@@ -1,5 +1,7 @@
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
+using UnityEngine.EventSystems;
 
 public class PauseController : MonoBehaviour
 {
@@ -19,18 +21,27 @@ public class PauseController : MonoBehaviour
     private PlayerController playerController;
 
     public TMP_Text pauseText;
+    public Slider lookSensitivity;
+    public Toggle invertXAxisToggle;
+    public Toggle invertYAxisToggle;
+    private bool isAlteringSelf = false;
 
     void Start()
     {
         pauseContainer.SetActive(false);
-        #if UNITY_WEBGL
+         #if UNITY_WEBGL
         if(pauseText != null)
         {
             pauseText.text = "<b>Paused</b>\n\n<size=75%>Hold R to restart from checkpoint.</size>";
         }
         #endif
+        isAlteringSelf = true;
+        lookSensitivity.value = PlayerController.instance.GetLookSpeed();
+        invertXAxisToggle.isOn = PlayerController.instance.GetInvertXAxis();
+        invertYAxisToggle.isOn = PlayerController.instance.GetInvertYAxis();
+        isAlteringSelf = false;
     }
-    
+
     void Update()
     {
         CheckForHoldPause();
@@ -111,6 +122,10 @@ public class PauseController : MonoBehaviour
         Time.timeScale = 0f;
         pauseContainer.SetActive(true);
         AudioController.GetMixer().SetFloat("pauseVolume", -15);
+        EventSystem.current.SetSelectedGameObject(null);
+        EventSystem.current.SetSelectedGameObject(lookSensitivity.gameObject);
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
     }
 
     public void UnPause()
@@ -119,5 +134,29 @@ public class PauseController : MonoBehaviour
         Time.timeScale = 1.0f;
         pauseContainer.SetActive(false);
         AudioController.GetMixer().SetFloat("pauseVolume", 0);
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+    }
+
+    public void OnLookSensitivitySet(System.Single value) {
+        if(!isAlteringSelf)
+        {
+            PlayerController.instance.SetLookSpeed(value);
+            // Debug.Log(PlayerController.instance.lookSpeed);
+        }
+    }
+    
+    public void OnInveryXAxis(bool enable) {
+        if(!isAlteringSelf)
+        {
+            PlayerController.instance.SetInvertXAxis(enable);
+        }
+    }
+
+    public void OnInveryYAxis(bool enable) {
+        if(!isAlteringSelf)
+        {
+            PlayerController.instance.SetInvertYAxis(enable);
+        }
     }
 }

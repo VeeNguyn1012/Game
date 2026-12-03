@@ -6,9 +6,6 @@ public class MovingObjectNode : MonoBehaviour
     public AnimationCurve movementCurve;
     [Tooltip("How many seconds to wait at this node before proceeding.")]
     public float waitAtNodeTime = 0;
-    public enum RotateDirection {Closest, Left, Right}
-    [Tooltip("Which direction the object should rotate if the node is rotated.")]
-    public RotateDirection rotateDirection = RotateDirection.Closest;
 
     [Space]
     [Header("Gizmo")]

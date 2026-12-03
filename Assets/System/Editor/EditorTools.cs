@@ -10,16 +10,21 @@ public class EditorTools : MonoBehaviour
         {
             Transform player = PlayerController.instance.transform;
             Transform camera = FindObjectOfType<CameraFollow>().transform;
-            player.position = new Vector3(
-                SceneView.lastActiveSceneView.camera.transform.position.x,
-                SceneView.lastActiveSceneView.camera.transform.position.y,
-                0
-            );
-            camera.position = new Vector3(
-                player.position.x,
-                player.position.y,
-                camera.position.z
-            );
+
+            Physics.queriesHitTriggers = false;
+            if (Physics.Raycast(SceneView.lastActiveSceneView.camera.transform.position, SceneView.lastActiveSceneView.camera.transform.forward, out RaycastHit hitInfo, 60))
+            {
+                player.position = hitInfo.point;
+            }
+            else
+            {
+                player.position =
+                    SceneView.lastActiveSceneView.camera.transform.position
+                    + (SceneView.lastActiveSceneView.camera.transform.forward * 15);
+            }
+
+
+            camera.position = SceneView.lastActiveSceneView.camera.transform.position;
         }
         else Debug.Log("Can only jump player to editor camera in play mode!");
     }

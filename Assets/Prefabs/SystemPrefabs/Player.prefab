@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1001 &129599091528583038
+--- !u!1001 &4218009283775073849
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -51,6 +51,14 @@ PrefabInstance:
     - target: {fileID: 6139481880313308148, guid: 4a2fdd3cfdd274820a716e4d9599ea72, type: 3}
       propertyPath: m_Name
       value: Player
+      objectReference: {fileID: 0}
+    - target: {fileID: 8168229007054694109, guid: 4a2fdd3cfdd274820a716e4d9599ea72, type: 3}
+      propertyPath: groundMovementValues.moveFriction
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8168229007054694109, guid: 4a2fdd3cfdd274820a716e4d9599ea72, type: 3}
+      propertyPath: groundMovementValues.moveAcceleration
+      value: 20
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

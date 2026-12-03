@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 
-[RequireComponent(typeof(Collider2D))]
+[RequireComponent(typeof(Collider))]
 public class Trigger : MonoBehaviour
 {
     [Tooltip("The event to trigger when the player or an object enters the trigger area.")]
@@ -25,7 +25,7 @@ public class Trigger : MonoBehaviour
     [Space]
     [Tooltip("These objects must exist and be enabled for this trigger to run. (Example: items in an inventory)")]
     public GameObject[] requiredEnabled;
-    private Collider2D collider2D;
+    private Collider collider;
 
     [Space]
     [Header("Gizmos")]
@@ -40,10 +40,10 @@ public class Trigger : MonoBehaviour
 
     public void Start()
     {
-        collider2D = GetComponent<Collider2D>();
+        collider = GetComponent<Collider>();
     }
 
-    public void OnTriggerEnter2D(Collider2D other)
+    public void OnTriggerEnter(Collider other)
     {
         if (CanObjectTriggerThis(other))
         {
@@ -61,7 +61,7 @@ public class Trigger : MonoBehaviour
         }
     }
 
-    public void OnTriggerExit2D(Collider2D other)
+    public void OnTriggerExit(Collider other)
     {
         if (CanObjectTriggerThis(other))
         {
@@ -74,7 +74,7 @@ public class Trigger : MonoBehaviour
         }
     }
 
-    private bool CanObjectTriggerThis(Collider2D other)
+    private bool CanObjectTriggerThis(Collider other)
     {
         if(limitNumberOfUses && numberOfUses <= 0) return false;
         if(requiredEnabled != null)
@@ -88,7 +88,7 @@ public class Trigger : MonoBehaviour
             && !other.gameObject.GetComponent<PlayerController>()
             && !other.gameObject.isStatic)
         {
-            Collider2D collider = other.gameObject.GetComponent<Collider2D>();
+            Collider collider = other.gameObject.GetComponent<Collider>();
             return !collider.isTrigger;
         }
         if (triggerableByPlayer && other.gameObject.GetComponent<PlayerController>())
@@ -137,12 +137,12 @@ public class Trigger : MonoBehaviour
 
         if (drawTriggerArea)
         {
-            if (collider2D == null) collider2D = GetComponent<Collider2D>();
-            if (collider2D != null && collider2D is BoxCollider2D)
+            if (collider == null) collider = GetComponent<Collider>();
+            if (collider != null && collider is BoxCollider)
             {
                 Gizmos.color = triggerAreaColor;
-                Vector3 worldCenter = collider2D.transform.TransformPoint(collider2D.offset);
-                Vector3 worldExtents = collider2D.transform.TransformVector((collider2D as BoxCollider2D).size);
+                Vector3 worldCenter = collider.transform.TransformPoint((collider as BoxCollider).center);
+                Vector3 worldExtents = collider.transform.TransformVector((collider as BoxCollider).size);
                 Gizmos.DrawCube(worldCenter, worldExtents);
             }
         }

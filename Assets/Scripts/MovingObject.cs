@@ -2,7 +2,7 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 
-[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Rigidbody))]
 public class MovingObject : MonoBehaviour
 {
     [Tooltip("Whether or not the object starts moving along its path at game start.")]
@@ -24,12 +24,12 @@ public class MovingObject : MonoBehaviour
     private float currentNodeStartTime = 0;
     private Vector3 currentNodeStartPosition = Vector3.zero;
     private Vector3 currentNodeStartScale = Vector3.zero;
-    private float currentNodeStartRotation = 0;
+    private Quaternion currentNodeStartRotation = Quaternion.identity;
     private Vector3 objectOriginalScale = Vector3.one;
     private Vector3 currentTargetScale = Vector3.one;
 
     private bool isMoving = false;
-    private Rigidbody2D rigidbody2D;
+    private Rigidbody rigidbody;
     private bool startedWaitingForNextNode = false;
 
     [Space]
@@ -46,7 +46,7 @@ public class MovingObject : MonoBehaviour
 
     void Awake()
     {
-        rigidbody2D = GetComponent<Rigidbody2D>();
+        rigidbody = GetComponent<Rigidbody>();
         Transform startPoint = new GameObject(gameObject.name + "StartPoint").transform;
         startPoint.parent = transform.parent;
         startPoint.position = transform.position;
@@ -64,9 +64,9 @@ public class MovingObject : MonoBehaviour
         {
             float currentCurveValue = currentNode.movementCurve.Evaluate((Time.time - currentNodeStartTime) * speed);
 
-            rigidbody2D.MovePositionAndRotation(
-                Vector2.Lerp(currentNodeStartPosition, currentNode.transform.position, currentCurveValue),
-                Mathf.Lerp(currentNodeStartRotation, currentNode.transform.eulerAngles.z, currentCurveValue)
+            rigidbody.Move(
+                Vector3.Lerp(currentNodeStartPosition, currentNode.transform.position, currentCurveValue),
+                Quaternion.Lerp(currentNodeStartRotation, currentNode.transform.localRotation, currentCurveValue)
             );
             transform.localScale = Vector3.Lerp(currentNodeStartScale, currentTargetScale, currentCurveValue);
 
@@ -112,55 +112,14 @@ public class MovingObject : MonoBehaviour
         currentNodeIndex = index;
         currentNode = nodes[currentNodeIndex];
         RecordCurrentStartValues();
-        GetStartRotation();
         startedWaitingForNextNode = false;
-    }
-
-    private void GetStartRotation()
-    {
-        if (currentNode.rotateDirection == MovingObjectNode.RotateDirection.Left)
-        {
-            if (currentNode.transform.eulerAngles.z < currentNodeStartRotation)
-            {
-                currentNodeStartRotation -= 360;
-            }
-        }
-        else if (currentNode.rotateDirection == MovingObjectNode.RotateDirection.Right)
-        {
-            if (currentNode.transform.eulerAngles.z > currentNodeStartRotation)
-            {
-                currentNodeStartRotation += 360;
-            }
-        }
-        else
-        {
-            currentNodeStartRotation = GetBestStartRotation(currentNodeStartRotation, currentNode.transform.eulerAngles.z);
-        }
-    }
-
-    private float GetBestStartRotation(float myAngle, float targetAngle)
-    {
-        float bestAngle = myAngle;
-        float currentDistane = Mathf.Abs((myAngle) - targetAngle);
-        float plusDistane = Mathf.Abs((myAngle + 360) - targetAngle);
-        float minusDistane = Mathf.Abs((myAngle - 360) - targetAngle);
-
-        if (plusDistane < currentDistane)
-        {
-            return myAngle + 360;
-        }
-        else if (minusDistane < currentDistane)
-        {
-            return myAngle - 360;
-        }
-        return myAngle;
     }
 
     private void RecordCurrentStartValues()
     {
         currentNodeStartTime = Time.time;
         currentNodeStartPosition = transform.position;
-        currentNodeStartRotation = transform.eulerAngles.z;
+        currentNodeStartRotation = transform.localRotation;
         currentNodeStartScale = transform.localScale;
         currentTargetScale = GetCurrentNodeScale();
     }
@@ -232,7 +191,7 @@ public class MovingObject : MonoBehaviour
         speed = aSpeed;
         currentNodeStartTime = Time.time;
         currentNodeStartPosition = transform.position;
-        currentNodeStartRotation = transform.eulerAngles.z;
+        currentNodeStartRotation = transform.localRotation;
         currentNodeStartScale = transform.localScale;
         currentTargetScale = GetCurrentNodeScale();
     }

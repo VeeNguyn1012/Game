@@ -1,23 +1,24 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Rigidbody))]
 public class MoveTowardsTarget : MonoBehaviour
 {
     public bool targetIsPlayer = true;
     public Transform alternativeTarget;
 
     private Transform playerTransform;
-    private Rigidbody2D rigidbody2D;
+    private Rigidbody rigidbody;
 
     public float moveSpeed = 15;
     public float maxSpeed = 50;
 
     public bool moveInXDirection = true;
     public bool moveInYDirection = true;
+    public bool moveInZDirection = true;
 
     void Awake()
     {
-        rigidbody2D = GetComponent<Rigidbody2D>();
+        rigidbody = GetComponent<Rigidbody>();
     }
 
     void Start()
@@ -27,7 +28,7 @@ public class MoveTowardsTarget : MonoBehaviour
 
     void FixedUpdate()
     {
-        Vector2 moveDirection = Vector2.zero;
+        Vector3 moveDirection = Vector3.zero;
         Transform target = alternativeTarget;
 
         if(targetIsPlayer)
@@ -36,12 +37,13 @@ public class MoveTowardsTarget : MonoBehaviour
         }
 
         moveDirection = (target.position - transform.position).normalized;
-        moveDirection = new Vector2(
+        moveDirection = new Vector3(
             moveInXDirection ? moveDirection.x : 0,
-            moveInYDirection ? moveDirection.y : 0
+            moveInYDirection ? moveDirection.y : 0,
+            moveInZDirection ? moveDirection.z : 0
         );
 
-        rigidbody2D.AddForce(moveDirection * moveSpeed);
-        rigidbody2D.linearVelocity = Vector3.ClampMagnitude(rigidbody2D.linearVelocity,maxSpeed);
+        rigidbody.AddForce(moveDirection * moveSpeed);
+        rigidbody.linearVelocity = Vector3.ClampMagnitude(rigidbody.linearVelocity,maxSpeed);
     }
 }

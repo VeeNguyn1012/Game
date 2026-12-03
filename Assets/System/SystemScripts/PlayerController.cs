@@ -2,8 +2,8 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 
-[RequireComponent(typeof(Collider2D))]
-[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(BoxCollider))]
+[RequireComponent(typeof(Rigidbody))]
 [SelectionBase]
 public class PlayerController : MonoBehaviour
 {
@@ -19,6 +19,14 @@ public class PlayerController : MonoBehaviour
     public PlayerMovementValues wallMovementValues;
     [Tooltip("Whether or not the player can 'swim', i.e. jump while in water.")]
     public bool canSwim = true;
+    [Tooltip("How fast the camera rotates around the player using player input.")]
+    public float lookSpeed = 150;
+    private bool lookSpeedRetrieved = false;
+    [HideInInspector]
+    public bool invertXAxis = false;
+    private bool inveryXAxisRetrieved = false;
+    public bool invertYAxis = false;
+    private bool inveryYAxisRetrieved = false;
     [Tooltip("What level of slope is no longer considered \"ground\", on a scale of 0-1, with 1 being flat ground, 0 being a vertical wall, and 0.5 being a 45° slope.")]
     public float groundSlopeThreshold = 0.3f;
     [Tooltip("What level of slope is considered a \"wall\", on a scale of 0-1, with 1 being flat ground, 0 being a vertical wall, and 0.5 being a 45° slope.")]
@@ -56,7 +64,38 @@ public class PlayerController : MonoBehaviour
     [Tooltip("Whether or not the player can crouch.")]
     public bool allowCrouch = true;
     [Tooltip("How high the player's collider is when crouching. This is used to slide under objects.")]
-    public float crouchColliderHeight = 0.2f;
+    public float crouchColliderHeight = 0.25f;
+
+    // Camera
+    private Camera camera;
+
+    // Movement
+    private PlayerMovementValues currentMovementState;
+    private bool isInWater = false;
+
+    // Jump
+    private PlayerJumpValues currentJumpValues;
+    public bool isJumping = false;
+    private bool jumpQueued = false;
+    private float lastJumpQueueTime = 0;
+    private float lastJumpTime = -1;
+    private float lastJumpDuration = -1;
+    private float jumpStartedThreshold = 0.1f;
+    private int jumpsSinceGroundTouch = 0;
+    private int currentSequenceJump = -1;
+    private float sequenceJumpMinimumtime = 0.135f; // Prevents short hops from triggering sequence jump
+    private Transform currentSpawnPoint;
+    private Transform startSpawnPoint;
+    private float currentGravityScale = 0;
+
+    // Crouching
+    private bool isCrouching = false;
+    private Vector3 originalColliderSize = Vector3.one;
+    private Vector3 originalColliderOffset = Vector3.zero;
+
+    // Looking
+    private float rotationX = 30;
+    private float rotationY = 0;
 
     [Space]
     [Header("Miscellaneous")]
@@ -66,54 +105,29 @@ public class PlayerController : MonoBehaviour
     public AudioClip jumpSound;
     [Tooltip("The sound that plays when the player hits a wall.")]
     public AudioClip bumpSound;
+    private float bumpSoundVolume = 0.2f;
+    private float bumpMinimumImpulse = 7f;
     [Tooltip("The sound that plays when the player dies.")]
     public AudioClip deathSound;
 
     // System Variables
     [Space]
     public PlayerSystemVariables systemVariables;
-    Vector2 moveDirection = Vector2.zero;
     private bool controlEnabled = true;
     private bool isOnGround = false;
     private bool jumpedOffGround = false;
     private float lastOnGroundTime = 0;
     private float lastLandTime = 0;
-    private bool onWallLeft = false;
-    private bool onWallRight = false;
-    private bool onGroundLastFrame = false;
-    private bool wasOnWallLeft = false;
-    private bool wasOnWallRight = false;
-    private bool isFacingLeft = false;
+    private bool onWall = false;
+    private Vector3 wallDirection = Vector3.zero;
+    private List<Collision> allWallCollisions = new List<Collision>();
+    private Vector3 moveDirection = Vector3.zero;
     private Animator[] animators;
-
-    // Movement
-    private PlayerMovementValues currentMovementState;
-    private bool isInWater = false;
-
-    // Jump
-    private PlayerJumpValues currentJumpValues;
-    private bool isJumping = false;
-    private bool jumpQueued = false;
-    private float lastJumpQueueTime = 0;
-    private float lastJumpTime = -1;
-    private float lastJumpDuration = -1;
-    private float jumpStartedThreshold = 0.1f;
-    private int jumpsSinceGroundTouch = 0;
-    private Transform currentSpawnPoint;
-    private Transform startSpawnPoint;
-
-    // Crouching
-    private bool isCrouching = false;
-    private Vector2 originalColliderSize = Vector2.one;
-    private Vector2 originalColliderOffset = Vector2.zero;
-
-    // Sound
-    private float bumpSoundVolume = 0.2f;
-    private float bumpMinimumImpulse = 7f;
+    private float lookStickSensitivityModifier = 0.1f;
 
     // Component References
-    private Rigidbody2D rigidbody2D;
-    private BoxCollider2D collider2D;
+    private Rigidbody rigidbody;
+    private BoxCollider collider;
     private AudioSource audioSource;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -125,48 +139,37 @@ public class PlayerController : MonoBehaviour
         }
         instance = this;
 
-        rigidbody2D = GetComponent<Rigidbody2D>();
-        collider2D = GetComponent<BoxCollider2D>();
+        camera = FindObjectOfType<Camera>();
+
+        rigidbody = GetComponent<Rigidbody>();
+        rigidbody.useGravity = false;
+        
+        collider = GetComponent<BoxCollider>();
         audioSource = GetComponentInChildren<AudioSource>();
 
         currentMovementState = groundMovementValues;
 
-        originalColliderSize = collider2D.size;
-        originalColliderOffset = collider2D.offset;
+        originalColliderSize = collider.size;
+        originalColliderOffset = collider.center;
 
         startSpawnPoint = new GameObject().transform;
         startSpawnPoint.position = transform.position;
         startSpawnPoint.gameObject.name = "InitialSpawnPoint";
         currentSpawnPoint = startSpawnPoint;
+
         animators = GetComponentsInChildren<Animator>(true);
-    }
 
-    void Update()
-    {
-        moveDirection = new Vector2(
-            Input.GetAxisRaw("Horizontal"),
-            Input.GetAxisRaw("Vertical")
-        );
-
-        if(Input.GetButtonDown("Jump"))
-        {
-            JumpButtonPressed();
-        }
-        else if(Input.GetButtonUp("Jump"))
-        {
-            JumpButtonReleased();
-        }
-
-        CheckIfCrouching();
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
 
     // Update is called once per frame
     void FixedUpdate()
     {
-        CheckGroundAndWallState();
-        PerformWallEffects(moveDirection);
+        ReassesCollisionDirection();
         DetermineMovementState();
+        CheckWaterState();
 
         if (controlEnabled && (isCrouching && !isInWater))
         {
@@ -175,8 +178,8 @@ public class PlayerController : MonoBehaviour
         else if (controlEnabled && !IsTryingToStop(moveDirection))
         {
             SetFriction(currentMovementState.moveFriction);
-            rigidbody2D.AddForce(new Vector3(moveDirection.x * currentMovementState.moveAcceleration, 0, 0));
-            if (moveDirection.x != 0) isFacingLeft = moveDirection.x < 0;
+            if (moveDirection != Vector3.zero) transform.forward = moveDirection;
+            rigidbody.AddForce(new Vector3(moveDirection.x * currentMovementState.moveAcceleration, 0, moveDirection.z * currentMovementState.moveAcceleration));
         }
         else
         {
@@ -199,30 +202,123 @@ public class PlayerController : MonoBehaviour
         }
 
         DetermineGravityScale();
+        ApplyGravity();
 
-        rigidbody2D.linearVelocity = new Vector2(
-            Mathf.Clamp(rigidbody2D.linearVelocity.x, -currentMovementState.maxSpeed, currentMovementState.maxSpeed),
-            Mathf.Clamp(rigidbody2D.linearVelocity.y, -currentMovementState.maxFallSpeed, maxJumpSpeed)
+        rigidbody.linearVelocity = new Vector3(
+            Mathf.Clamp(rigidbody.linearVelocity.x, -currentMovementState.maxSpeed, currentMovementState.maxSpeed),
+            Mathf.Clamp(rigidbody.linearVelocity.y, -currentMovementState.maxFallSpeed, maxJumpSpeed),
+            Mathf.Clamp(rigidbody.linearVelocity.z, -currentMovementState.maxSpeed, currentMovementState.maxSpeed)
         );
 
         SetAnimatorStates();
 
         if (transform.position.y < deathHeight) Respawn();
     }
+    
+    void Update()
+    {
+        Vector2 inputDirection = new Vector2(
+            Input.GetAxisRaw("Horizontal"),
+            Input.GetAxisRaw("Vertical")
+        );
+        moveDirection = new Vector3(inputDirection.x, 0, inputDirection.y);
+        moveDirection = Quaternion.Euler(0, camera.transform.eulerAngles.y, 0) * moveDirection;
+
+        if(Input.GetButtonDown("Jump"))
+        {
+            JumpButtonPressed();
+        }
+        else if(Input.GetButtonUp("Jump"))
+        {
+            JumpButtonReleased();
+        }
+
+        CheckIfCrouching();
+
+        DetermineCameraRotation();
+    }
 
     private void SetFriction(float aFriction)
     {
-        if (IsOnGround())
+        PhysicsMaterial material = collider.sharedMaterial;
+        material.dynamicFriction = aFriction;
+        material.staticFriction = aFriction;
+        collider.sharedMaterial = material;
+        if(!isInWater) rigidbody.linearDamping = currentMovementState.airDrag;
+    }
+
+    private void DetermineCameraRotation()
+    {
+        if(CameraController.instance != null)
         {
-            PhysicsMaterial2D material = rigidbody2D.sharedMaterial;
-            material.friction = aFriction;
-            rigidbody2D.sharedMaterial = material;
-            rigidbody2D.linearDamping = currentMovementState.airDrag;
+            Vector2 lookInput = new Vector2(
+                Input.GetAxisRaw("Mouse X"),
+                Input.GetAxisRaw("Mouse Y")
+            );
+
+            lookInput += new Vector2(
+                Input.GetAxisRaw("Look X"),
+                Input.GetAxisRaw("Look Y")
+            ) * lookStickSensitivityModifier;
+        
+        
+            rotationX += lookInput.y * Time.deltaTime * GetLookSpeed() * (GetInvertYAxis() ? -1f : 1f);
+            rotationX = Mathf.Clamp(rotationX, -90, 90);
+            rotationY -= lookInput.x * Time.deltaTime * GetLookSpeed() * (GetInvertXAxis() ? -1f : 1f);
+            CameraController.instance.SetPlayerCameraAngle(Quaternion.Euler(rotationX, rotationY, 0));
         }
-        else
+    }
+
+    public float GetLookSpeed()
+    {
+        if(!lookSpeedRetrieved)
         {
-            rigidbody2D.linearDamping = aFriction;
+            lookSpeedRetrieved = true;
+            lookSpeed = PlayerPrefs.GetFloat("lookSensitivity",lookSpeed);
         }
+        return lookSpeed;
+    }
+
+    public void SetLookSpeed(float aLookSpeed)
+    {
+        lookSpeed = aLookSpeed;
+        Debug.Log(lookSpeed);
+        lookSpeedRetrieved = true;
+        PlayerPrefs.SetFloat("lookSensitivity",lookSpeed);
+    }
+
+    public bool GetInvertXAxis()
+    {
+        if(!inveryXAxisRetrieved)
+        {
+            inveryXAxisRetrieved = true;
+            invertXAxis = PlayerPrefs.GetInt("inveryXAxis",0) == 1;
+        }
+        return invertXAxis;
+    }
+
+    public void SetInvertXAxis(bool enable)
+    {
+        invertXAxis = enable;
+        inveryXAxisRetrieved = true;
+        PlayerPrefs.SetInt("inveryXAxis",invertXAxis ? 1 : 0);
+    }
+
+    public bool GetInvertYAxis()
+    {
+        if(!inveryYAxisRetrieved)
+        {
+            inveryYAxisRetrieved = true;
+            invertYAxis = PlayerPrefs.GetInt("inveryYAxis",0) == 1;
+        }
+        return invertYAxis;
+    }
+
+    public void SetInvertYAxis(bool enable)
+    {
+        invertYAxis = enable;
+        inveryYAxisRetrieved = true;
+        PlayerPrefs.SetInt("inveryYAxis",invertYAxis ? 1 : 0);
     }
 
 
@@ -246,56 +342,9 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    private void CheckGroundAndWallState()
-    {
-        onGroundLastFrame = isOnGround;
-        wasOnWallLeft = onWallLeft;
-        wasOnWallRight = onWallRight;
-
-        isOnGround = false;
-        isInWater = false;
-        onWallLeft = false;
-        onWallRight = false;
-
-        systemVariables.groundFilter.useTriggers = false;
-        List<ContactPoint2D> contacts = new List<ContactPoint2D>();
-        rigidbody2D.GetContacts(systemVariables.groundFilter, contacts);
-
-        foreach (ContactPoint2D eachContact in contacts)
-        {
-            // Debug.Log(eachContact.normal);
-            if(eachContact.normal.y > groundSlopeThreshold)
-            {
-                isOnGround = true;
-            }
-            if(eachContact.normal.x < -wallSlopeThreshold)
-            {
-                onWallRight = true;
-            }
-            if(eachContact.normal.x > wallSlopeThreshold)
-            {
-                onWallLeft = true;
-            }
-        }
-
-        Physics2D.queriesHitTriggers = true;
-        systemVariables.waterFilter.useTriggers = true;
-        Collider2D[] triggerColliders = new Collider2D[1];
-        if(collider2D.Overlap(systemVariables.waterFilter, triggerColliders) > 0)
-        {
-            isOnGround = canSwim;
-            isInWater = true;
-        }
-
-        if (onGroundLastFrame && !isOnGround)
-        {
-            lastOnGroundTime = Time.time;
-        }
-    }
-
     private bool IsOnGround()
     {
-        return isOnGround;
+        return isOnGround || (canSwim && isInWater);
     }
 
     private bool IsOnGroundWithCoyoteTime()
@@ -303,91 +352,146 @@ public class PlayerController : MonoBehaviour
         return IsOnGround() || ((jumpsSinceGroundTouch <= 0) && (Time.time - lastOnGroundTime) < coyoteTime);
     }
 
-    private void PerformWallEffects(Vector2 moveDirection)
+    private void OnCollisionEnter(Collision other)
     {
+        CheckCollisionImpulse(other);
+    }
+
+    private void ReassesCollisionDirection()
+    {
+        Vector3 colliderCenter = collider.transform.TransformPoint(collider.center);
+        Vector3 colliderHalfExtents = GetPositiveVector(collider.transform.TransformVector(collider.size * 0.5f));
+        CheckWallStates(colliderHalfExtents);
+        CheckGroundState(colliderHalfExtents);
+    }
+
+    private void CheckGroundState(Vector3 colliderHalfExtents)
+    {
+        bool onGroundLastFrame = isOnGround;
+        
+        isOnGround = false;
+        foreach(RaycastHit each in Physics.BoxCastAll(transform.position, colliderHalfExtents * 0.9f, Vector3.down, Quaternion.identity, 1f, systemVariables.groundMask, QueryTriggerInteraction.Ignore))
+        {
+            if(each.normal.y > groundSlopeThreshold)
+            {
+                // Debug.Log("Ground hit: " + each.transform.gameObject.name + ", " + each.normal);
+                isOnGround = true;
+            }
+        }
+
+        if (onGroundLastFrame && !isOnGround)
+        {
+            lastOnGroundTime = Time.time;
+        }
+
         if (!onGroundLastFrame && isOnGround)
         {
             lastLandTime = Time.time;
             if (systemVariables.landParticle != null) systemVariables.landParticle.Play();
             jumpedOffGround = false;
         }
-        
-        if (!wasOnWallLeft && onWallLeft)
-        {
-            if (!IsOnGround() && moveDirection != Vector2.zero && systemVariables.leftWallHitParticle != null) systemVariables.leftWallHitParticle.Play();
-            if (!IsOnGround() && moveDirection != Vector2.zero && systemVariables.leftWallSlideParticle != null && !systemVariables.leftWallSlideParticle.isPlaying)
-            {
-                systemVariables.leftWallSlideParticle.Play();
-            }
-        }
-        if (!IsOnGround() && moveDirection != Vector2.zero && !onWallLeft && systemVariables.leftWallSlideParticle != null && systemVariables.leftWallSlideParticle.isPlaying)
-        {
-            systemVariables.leftWallSlideParticle.Stop();
-        }
+    }
 
-        if (!wasOnWallRight && onWallRight)
+    private void CheckWallStates(Vector3 colliderHalfExtents)
+    {
+        bool wasOnWall = onWall;
+
+        onWall = false;
+        wallDirection = Vector3.zero;
+        foreach(RaycastHit each in Physics.BoxCastAll(transform.position, colliderHalfExtents * 0.99f, moveDirection, Quaternion.identity, 1f, systemVariables.groundMask, QueryTriggerInteraction.Ignore))
         {
-            if (!IsOnGround() && moveDirection != Vector2.zero && systemVariables.rightWallHitParticle != null) systemVariables.rightWallHitParticle.Play();
-            if (!IsOnGround() && moveDirection != Vector2.zero && systemVariables.rightWallSlideParticle != null && !systemVariables.rightWallSlideParticle.isPlaying)
+            if(Mathf.Abs(each.normal.z) > wallSlopeThreshold || Mathf.Abs(each.normal.x) > wallSlopeThreshold)
             {
-                systemVariables.rightWallSlideParticle.Play();
+                // Debug.Log("Wall hit: " + each.transform.gameObject.name + ", " + each.normal);
+                onWall = true;
+                wallDirection += each.normal;
             }
         }
-        if (!IsOnGround() && moveDirection != Vector2.zero && !onWallRight && systemVariables.rightWallSlideParticle != null && systemVariables.rightWallSlideParticle.isPlaying)
+    }
+    
+    private Vector3 GetPositiveVector(Vector3 input)
+    {
+        return new Vector3(
+            Mathf.Abs(input.x),
+            Mathf.Abs(input.y),
+            Mathf.Abs(input.z)
+        );
+    }
+
+    private void CheckWaterState()
+    {
+        bool wasOnWall = onWall;
+        Physics.queriesHitTriggers = false;
+        Vector3 worldCenter = collider.transform.TransformPoint(collider.center);
+        Vector3 worldHalfExtents = GetPositiveVector(collider.transform.TransformVector(collider.size * 0.5f));
+        Collider[] colliders = Physics.OverlapBox(worldCenter, worldHalfExtents, collider.transform.rotation, systemVariables.groundMask,QueryTriggerInteraction.Collide);
+        
+        isInWater = false;
+        foreach(Collider each in colliders)
         {
-            systemVariables.rightWallSlideParticle.Stop();
+            if (each.gameObject.layer == LayerMask.NameToLayer("Water"))
+            {
+                isInWater = true;
+            }
         }
     }
 
     private bool IsOnWall()
     {
-        return onWallLeft || onWallRight;
+        return onWall;
     }
 
-    private bool IsTryingToStop(Vector2 moveDirection)
+    private bool IsTryingToStop(Vector3 moveDirection)
     {
-        if (!IsOnWall() && moveDirection == Vector2.zero) return true;
-        if (!IsOnGround() && onWallLeft && moveDirection.x < -0.1f) return true;
-        if (!IsOnGround() && onWallRight && moveDirection.x > 0.1f) return true;
+        if (!IsOnWall() && moveDirection == Vector3.zero) return true;
+        if (!IsOnGround() && onWall && moveDirection != Vector3.zero && Vector3.Angle(moveDirection, -wallDirection) <= 45) return true;
         return false;
     }
+
+
 
     private void DetermineGravityScale()
     {
         if (isCrouching)
         {
-            rigidbody2D.gravityScale = currentMovementState.crouchGravity;
+            SetGravity(currentMovementState.crouchGravity);
         }
-        else if (isJumping && Mathf.Abs(rigidbody2D.linearVelocity.y) < currentJumpValues.airHangThreshold && (Time.time - lastJumpTime) > jumpStartedThreshold)
+        else if (isJumping && Mathf.Abs(rigidbody.linearVelocity.y) < currentJumpValues.airHangThreshold && (Time.time - lastJumpTime) > jumpStartedThreshold)
         {
-            rigidbody2D.gravityScale = currentJumpValues.airHangGravity;
+            SetGravity(currentJumpValues.airHangGravity);
         }
-        else if (isJumping && rigidbody2D.linearVelocity.y > 0)
+        else if (isJumping && rigidbody.linearVelocity.y > 0)
         {
-            rigidbody2D.gravityScale = currentJumpValues.jumpGravity;
+            SetGravity(currentJumpValues.jumpGravity);
         }
         else
         {
-            rigidbody2D.gravityScale = currentMovementState.fallGravity;
+            SetGravity(currentMovementState.fallGravity);
         }
     }
 
-    void OnCollisionEnter2D(Collision2D other)
+    private void SetGravity(float aGravity)
     {
-        CheckCollisionImpulse(other);
+        currentGravityScale = aGravity;
     }
-    void OnCollisionStay2D(Collision2D other)
+
+    private void ApplyGravity()
+    {
+        rigidbody.AddForce(Vector3.down * currentGravityScale, ForceMode.Acceleration);
+    }
+
+    void OnCollisionStay(Collision other)
     {
         CheckCollisionImpulse(other);
     }
 
-    private void CheckCollisionImpulse(Collision2D other)
+    private void CheckCollisionImpulse(Collision other)
     {
-        ContactPoint2D[] contacts = new ContactPoint2D[other.contactCount];
+        ContactPoint[] contacts = new ContactPoint[other.contactCount];
 		other.GetContacts(contacts);
 		float totalImpulse = 0;
-		foreach (ContactPoint2D contact in contacts) {
-			totalImpulse += contact.normalImpulse;
+		foreach (ContactPoint contact in contacts) {
+			totalImpulse += contact.impulse.magnitude;
 		}
         if(totalImpulse > bumpMinimumImpulse)
         {
@@ -422,33 +526,32 @@ public class PlayerController : MonoBehaviour
     {
         if (!IsOnGround() && IsOnWall())
         {
+            // Debug.Log("Wall Jump");
             currentJumpValues = wallJumpValues;
         }
-        else if (IsOnGroundWithCoyoteTime()) 
+        else if (IsOnGroundWithCoyoteTime()) // Ground Sequence Jumps
         {
+            // Debug.Log("Ground Jump");
             currentJumpValues = jumpValues;
         }
         else // Air Multi Jumps
         {
+            // Debug.Log("Air Jump");
             currentJumpValues = doubleJumpValues[Mathf.Clamp(jumpsSinceGroundTouch - 1, 0, doubleJumpValues.Length - 1)];
         }
     }
 
     private void PerformJump()
     {
-        rigidbody2D.gravityScale = currentJumpValues.jumpGravity;
-        rigidbody2D.linearVelocityY = Mathf.Max(0, rigidbody2D.linearVelocityY);
-        rigidbody2D.AddForce(new Vector3(0, currentJumpValues.jumpForce, 0));
+        SetGravity(currentJumpValues.jumpGravity);
+        rigidbody.linearVelocity = new Vector3(rigidbody.linearVelocity.x,Mathf.Max(0, rigidbody.linearVelocity.y),rigidbody.linearVelocity.z);
+        rigidbody.AddForce(new Vector3(0, currentJumpValues.jumpForce, 0));
         if (currentJumpValues is PlayerWallJumpValues)
         {
             PlayerWallJumpValues wallJumpValues = currentJumpValues as PlayerWallJumpValues;
-            if (onWallRight)
+            if (IsOnWall() && !IsOnGround())
             {
-                rigidbody2D.AddForce(new Vector3(-wallJumpValues.horizontalJumpForce, 0, 0));
-            }
-            else if (onWallLeft)
-            {
-                rigidbody2D.AddForce(new Vector3(wallJumpValues.horizontalJumpForce, 0, 0));
+                rigidbody.AddForce(wallDirection * wallJumpValues.horizontalJumpForce);
             }
         }
         if (IsOnGroundWithCoyoteTime()) jumpedOffGround = true;
@@ -470,6 +573,7 @@ public class PlayerController : MonoBehaviour
 
 
     // --------- Input ---------
+
     public void JumpButtonPressed()
     {
         if (controlEnabled)
@@ -481,28 +585,29 @@ public class PlayerController : MonoBehaviour
     public void JumpButtonReleased()
     {
         isJumping = false;
-        rigidbody2D.gravityScale = currentMovementState.fallGravity;
+        SetGravity(currentMovementState.fallGravity);
         lastJumpDuration = Time.time - lastJumpTime;
         ResetAnimatorTrigger("jump");
     }
 
     public void CheckIfCrouching()
     {
-        if (controlEnabled && allowCrouch && !isCrouching && moveDirection.y < 0)
+        bool crouchPressed = Input.GetButton("Crouch");
+        if (controlEnabled && allowCrouch && !isCrouching && crouchPressed)
         {
             isCrouching = true;
-            collider2D.size = new Vector2(originalColliderSize.x, crouchColliderHeight);
-            collider2D.offset = new Vector2(originalColliderOffset.x, -(crouchColliderHeight / 2));
+            collider.size = new Vector2(originalColliderSize.x, crouchColliderHeight);
+            collider.center = new Vector3(originalColliderOffset.x, -(crouchColliderHeight / 2), originalColliderOffset.z);
             if (systemVariables.slideParticle != null && !systemVariables.slideParticle.isPlaying)
             {
                 systemVariables.slideParticle.Play();
             }
         }
-        else if (isCrouching && (moveDirection.y >= 0 || !controlEnabled || !allowCrouch))
+        else if (isCrouching && (!crouchPressed || !controlEnabled || !allowCrouch))
         {
             isCrouching = false;
-            collider2D.size = originalColliderSize;
-            collider2D.offset = originalColliderOffset;
+            collider.size = originalColliderSize;
+            collider.center = originalColliderOffset;
             if (systemVariables.slideParticle != null && systemVariables.slideParticle.isPlaying)
             {
                 systemVariables.slideParticle.Stop();
@@ -534,15 +639,15 @@ public class PlayerController : MonoBehaviour
     private IEnumerator ResetCameraCoroutine()
     {
         CameraFollow.instance.SetCameraTarget(null);
-        rigidbody2D.linearVelocity = Vector2.zero;
-        rigidbody2D.bodyType = RigidbodyType2D.Kinematic;
+        rigidbody.linearVelocity = Vector3.zero;
+        rigidbody.isKinematic = true;
         EnablePlayerControl(false);
         if (systemVariables.spritesParent != null) systemVariables.spritesParent.SetActive(false);
         yield return new WaitForSeconds(systemVariables.waitToResetCameraAfterDeath);
         CameraFollow.instance.FocusCameraToPlayer();
         if (systemVariables.spritesParent != null) systemVariables.spritesParent.SetActive(true);
-        rigidbody2D.bodyType = RigidbodyType2D.Dynamic;
         EnablePlayerControl(true);
+        rigidbody.isKinematic = false;
     }
 
     public void SetSpawnPoint(Transform aPoint)
@@ -558,17 +663,10 @@ public class PlayerController : MonoBehaviour
         SetAnimatorBool("onGround", IsOnGround());
         SetAnimatorBool("falling", !IsOnGround() && IsFalling());
         SetAnimatorBool("crouching", isCrouching);
-        SetAnimatorBool("wallLeft", onWallLeft);
-        SetAnimatorBool("wallRight", onWallRight);
-        SetAnimatorFloat("VerticalMovement", moveDirection.y != 0 ? (rigidbody2D.linearVelocity.y/currentMovementState.maxSpeed) : 0);
-        SetAnimatorFloat("HorizontalMovement", moveDirection.x != 0 ? (rigidbody2D.linearVelocity.x/currentMovementState.maxSpeed) : 0);
-        SetAnimatorFloat("VerticalSpeed", rigidbody2D.linearVelocity.y);
-        SetAnimatorFloat("HorizontalSpeed", rigidbody2D.linearVelocity.x);
+        // SetAnimatorBool("onWall", onWall);
+        SetAnimatorFloat("VerticalSpeed", moveDirection.y != 0 ? (rigidbody.linearVelocity.y/currentMovementState.maxSpeed) : 0);
+        SetAnimatorFloat("HorizontalSpeed", moveDirection.x != 0 ? (rigidbody.linearVelocity.x/currentMovementState.maxSpeed) : 0);
         SetAnimatorInt("AirJumps", jumpsSinceGroundTouch);
-        foreach (SpriteRenderer each in systemVariables.flipSprites)
-        {
-            if (each != null) each.flipX = isFacingLeft;
-        }
     }
 
     private void SetAnimatorTrigger(string aTrigger)
@@ -613,12 +711,7 @@ public class PlayerController : MonoBehaviour
 
     public bool IsFalling()
     {
-        return rigidbody2D.linearVelocityY < 0;
-    }
-
-    public bool IsFacingLeft()
-    {
-        return isFacingLeft;
+        return rigidbody.linearVelocity.y < 0;
     }
 
     // --------- Audio ---------
@@ -751,17 +844,12 @@ public class PlayerWallJumpValues : PlayerJumpValues
 [System.Serializable]
 public class PlayerSystemVariables
 {
-    public ContactFilter2D groundFilter;
-    public ContactFilter2D waterFilter;
+    public LayerMask groundMask;
     public GameObject spritesParent;
     public SpriteRenderer[] flipSprites;
-    [HideInInspector]
     public float waitToResetCameraAfterDeath = 2;
-    [HideInInspector]
     public float sfxVolume = 1;
-    [HideInInspector]
     public float randomJumpSoundPitchFluctuation = 0.05f;
-    [HideInInspector]
     public float jumpSoundSequencePitchIncrease = 0.1f;
 
     [Space]

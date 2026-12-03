@@ -10,7 +10,7 @@ public class ObjectTeleporter : MonoBehaviour
         objectToTeleport.transform.position = new Vector3(
             transform.position.x,
             transform.position.y,
-            0
+            transform.position.z
         );
     }
 
@@ -19,7 +19,7 @@ public class ObjectTeleporter : MonoBehaviour
         aObject.transform.position = new Vector3(
             transform.position.x,
             transform.position.y,
-            0
+            transform.position.z
         );
     }
 
@@ -29,19 +29,7 @@ public class ObjectTeleporter : MonoBehaviour
         player.position = new Vector3(
             transform.position.x,
             transform.position.y,
-            0
-        );
-    }
-
-    public void TeleportPlayerAndCameraHere()
-    {
-        TeleportPlayerHere();
-        Transform player = PlayerController.instance.transform;
-        Transform camera = FindObjectOfType<CameraFollow>().transform;
-        camera.position = new Vector3(
-            player.position.x,
-            player.position.y,
-            camera.position.z
+            transform.position.z
         );
     }
 }

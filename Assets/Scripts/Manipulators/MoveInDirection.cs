@@ -1,23 +1,23 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Rigidbody))]
 public class MoveInDirection : MonoBehaviour
 {
     [Tooltip("Applies a constant force in this direction.")]
-    public Vector2 moveDirection;
+    public Vector3 moveDirection;
     public bool scriptEnabled = true;
-    private Rigidbody2D rigidbody2D;
+    private Rigidbody rigidbody;
 
     void Start()
     {
-        rigidbody2D = GetComponent<Rigidbody2D>();
+        rigidbody = GetComponent<Rigidbody>();
     }
 
     void FixedUpdate()
     {
         if(scriptEnabled)
         {
-            rigidbody2D.AddForce(moveDirection);
+            rigidbody.AddForce(moveDirection);
         }
     }
 }

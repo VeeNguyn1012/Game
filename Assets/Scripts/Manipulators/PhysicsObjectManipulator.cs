@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class PhysicsObjectManipulator : MonoBehaviour
 {
-    private Rigidbody2D rigidbody2D;
+    private Rigidbody rigidbody;
     public Vector3 forceToAdd = Vector3.zero;
 
     [Space]
@@ -12,73 +12,73 @@ public class PhysicsObjectManipulator : MonoBehaviour
 
     void Awake()
     {
-        rigidbody2D = GetComponent<Rigidbody2D>();
+        rigidbody = GetComponent<Rigidbody>();
     }
 
     public void ChangeBodyTypeToDynamic()
     {
-        rigidbody2D.bodyType = RigidbodyType2D.Dynamic;
+        rigidbody.isKinematic = false;
         if (consoleLog) Debug.Log("Changing RigidbodyType to Dynamic: " + gameObject.name);
     }
 
     public void ChangeBodyTypeToKinematic()
     {
-        rigidbody2D.bodyType = RigidbodyType2D.Kinematic;
+        rigidbody.isKinematic = true;
         if (consoleLog) Debug.Log("Changing RigidbodyType to Kinematic: " + gameObject.name);
     }
 
-    public void ChangeBodyTypeToStatic()
+    public void SetBodyDetectCollisions(bool enable)
     {
-        rigidbody2D.bodyType = RigidbodyType2D.Static;
-        if (consoleLog) Debug.Log("Changing RigidbodyType to Static: " + gameObject.name);
-    }
-
-    public void SetBodySimulated(bool enable)
-    {
-        rigidbody2D.simulated = enable;
-        if (consoleLog) Debug.Log("Changing Rigidbody simulated to " +  enable + ": " + gameObject.name);
+        rigidbody.detectCollisions = enable;
+        if (consoleLog) Debug.Log("Changing Rigidbody Detect Collisions to " +  enable + ": " + gameObject.name);
     }
 
     public void ApplyForce()
     {
-        rigidbody2D.AddForce(forceToAdd);
+        rigidbody.AddForce(forceToAdd);
+        if (consoleLog) Debug.Log("Applying Force to Object: " + gameObject.name);
+    }
+
+    public void ApplyRelativeForce()
+    {
+        rigidbody.AddRelativeForce(forceToAdd);
         if (consoleLog) Debug.Log("Applying Force to Object: " + gameObject.name);
     }
 
     public void ChangeOtherBodyTypeToDynamic(GameObject aObject)
     {
-        aObject.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Dynamic;
+        aObject.GetComponent<Rigidbody>().isKinematic = false;
         if (consoleLog) Debug.Log("Changing " + aObject.name + " RigidbodyType to Dynamic: " + gameObject.name);
     }
 
     public void ChangeOtherBodyTypeToKinematic(GameObject aObject)
     {
-        aObject.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
+        aObject.GetComponent<Rigidbody>().isKinematic = true;
         if (consoleLog) Debug.Log("Changing " + aObject.name + " RigidbodyType to Kinematic: " + gameObject.name);
     }
 
-    public void ChangeOtherBodyTypeToStatic(GameObject aObject)
+    public void SetOtherBodyDetectCollisionsTrue(GameObject aObject)
     {
-        aObject.GetComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Static;
-        if (consoleLog) Debug.Log("Changing " + aObject.name + " RigidbodyType to Static: " + gameObject.name);
+        aObject.GetComponent<Rigidbody>().detectCollisions = true;
+        if (consoleLog) Debug.Log("Changing Rigidbody Detect Collisions to true: " + gameObject.name);
     }
 
-    public void SetOtherBodySimulatedTrue(GameObject aObject)
+    public void SetOtherBodyDetectCollisionsFalse(GameObject aObject)
     {
-        aObject.GetComponent<Rigidbody2D>().simulated = true;
-        if (consoleLog) Debug.Log("Changing Rigidbody simulated to true: " + gameObject.name);
-    }
-
-    public void SetOtherBodySimulatedFalse(GameObject aObject)
-    {
-        aObject.GetComponent<Rigidbody2D>().simulated = false;
-        if (consoleLog) Debug.Log("Changing Rigidbody simulated to false: " + gameObject.name);
+        aObject.GetComponent<Rigidbody>().detectCollisions = false;
+        if (consoleLog) Debug.Log("Changing Rigidbody Detect Collisions to false: " + gameObject.name);
     }
 
 
     public void ApplyForceToOtherObject(GameObject aObject)
     {
-        aObject.GetComponent<Rigidbody2D>().AddForce(forceToAdd);
+        aObject.GetComponent<Rigidbody>().AddForce(forceToAdd);
+        if (consoleLog) Debug.Log("Applying Force to Object: " + gameObject.name);
+    }
+
+    public void ApplyRelativeForceToOtherObject(GameObject aObject)
+    {
+        aObject.GetComponent<Rigidbody>().AddRelativeForce(forceToAdd);
         if (consoleLog) Debug.Log("Applying Force to Object: " + gameObject.name);
     }
 }

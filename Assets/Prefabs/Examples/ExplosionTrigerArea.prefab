@@ -10,11 +10,10 @@ GameObject:
   m_Component:
   - component: {fileID: 6677123462954273975}
   - component: {fileID: 9030518906657141948}
-  - component: {fileID: 271953627580984793}
   - component: {fileID: 5523209999227544967}
-  - component: {fileID: 1531355967405516407}
   - component: {fileID: 8226240654398341717}
   - component: {fileID: 8997539357804572013}
+  - component: {fileID: 3769616095078620277}
   m_Layer: 0
   m_Name: ExplosionTrigerArea
   m_TagString: Untagged
@@ -81,50 +80,14 @@ MonoBehaviour:
       m_PersistentCalls:
         m_Calls: []
   triggerableByPlayer: 1
-  triggerableByObject: 1
-  triggerableByTaggedObject: 0
-  objectTag: 
+  triggerableByObject: 0
+  triggerableByTaggedObject: 1
+  objectTag: PhysicsObject
   numberOfUses: -1
   drawTriggerArea: 1
   drawTriggerLines: 1
   triggerAreaColor: {r: 0, g: 1, b: 0, a: 0.5}
   consoleLogOnTrigger: 0
---- !u!58 &271953627580984793
-CircleCollider2D:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4268458246266804797}
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Density: 1
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_ForceSendLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ForceReceiveLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_ContactCaptureLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_CallbackLayers:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_IsTrigger: 1
-  m_UsedByEffector: 0
-  m_CompositeOperation: 0
-  m_CompositeOrder: 0
-  m_Offset: {x: 0, y: 0}
-  m_Radius: 2
 --- !u!114 &5523209999227544967
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -138,34 +101,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   consoleLog: 0
---- !u!114 &1531355967405516407
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4268458246266804797}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7e5d8de15459d4d3b9125242c3a14fec, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  triggerEnterEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  triggerExitEvent:
-    triggerExitEvent:
-      m_PersistentCalls:
-        m_Calls: []
-  triggerableByPlayer: 0
-  triggerableByObject: 0
-  triggerableByTaggedObject: 1
-  objectTag: PhysicsObject
-  numberOfUses: -1
-  drawTriggerArea: 1
-  drawTriggerLines: 1
-  triggerAreaColor: {r: 0, g: 1, b: 0, a: 0.5}
-  consoleLogOnTrigger: 0
 --- !u!114 &8226240654398341717
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -227,3 +162,24 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+--- !u!135 &3769616095078620277
+SphereCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4268458246266804797}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Radius: 2
+  m_Center: {x: 0, y: 0, z: 0}

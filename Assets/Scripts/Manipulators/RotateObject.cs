@@ -1,23 +1,34 @@
 using UnityEngine;
 
-[RequireComponent(typeof(Rigidbody2D))]
+[RequireComponent(typeof(Rigidbody))]
 public class RotateObject : MonoBehaviour
 {
-    public float rotateDirection = 0;
-    private Rigidbody2D rigidbody;
+    public Vector3 rotateDirection = Vector3.zero;
+    private Rigidbody rigidbody;
 
     void Start()
     {
-        rigidbody = GetComponent<Rigidbody2D>();
+        rigidbody = GetComponent<Rigidbody>();
     }
 
     void FixedUpdate()
     {
-        rigidbody.MoveRotation(rigidbody.rotation + rotateDirection * Time.fixedDeltaTime);
+        Quaternion deltaRotation = Quaternion.Euler(rotateDirection * Time.fixedDeltaTime);
+        rigidbody.MoveRotation(rigidbody.rotation * deltaRotation);
     }
 
-    public void SetRotateDirection(float value)
+    public void SetRotateDirectionX(float value)
     {
-        rotateDirection = value;
+        rotateDirection = new Vector3(value, rotateDirection.y, rotateDirection.z);
+    }
+
+    public void SetRotateDirectionY(float value)
+    {
+        rotateDirection = new Vector3(rotateDirection.x, value, rotateDirection.z);
+    }
+
+    public void SetRotateDirectionZ(float value)
+    {
+        rotateDirection = new Vector3(rotateDirection.x, rotateDirection.y, value);
     }
 }
